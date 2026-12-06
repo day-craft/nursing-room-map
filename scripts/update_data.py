@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# 마지막 손봄: 2026-12-07 (서울 지하철 화장실 활용신청 승인 후 다시 받기)
+# 마지막 손봄: 2026-12-07 (ODCLOUD_KEY 넣은 뒤 다시 받기)
 """수유실 자료를 받아 data/places.json 을 새로 만든다.
 
 GitHub Actions에서 한 달에 한 번 돌아간다. 키는 환경변수(GitHub Secret)로만 받는다.
