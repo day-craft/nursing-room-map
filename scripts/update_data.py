@@ -568,10 +568,25 @@ def update_metro_toilets(key):
     path, date = odcloud_latest_path(METRO_TOILET_NS)
     if not path:
         raise RuntimeError("서울 지하철 화장실 API 주소를 못 찾음")
+    # 키 자체는 남기지 않고, 어떤 키인지 맞춰 볼 수 있는 지문(앞 8자리)만 남김
+    log(f"  공공데이터 키 지문 {hashlib.sha256(key.encode()).hexdigest()[:8]} (길이 {len(key)})")
+    sec = (key, urllib.parse.quote(key))
+    use_header = False
     rows, page = [], 1
     while page <= 20:
-        q = urllib.parse.urlencode({"serviceKey": key, "page": page, "perPage": 1000})
-        r = http_json("https://api.odcloud.kr/api" + path + "?" + q, secrets=(key, urllib.parse.quote(key)))
+        base = "https://api.odcloud.kr/api" + path + "?"
+        try:
+            if use_header:
+                r = http_json(base + urllib.parse.urlencode({"page": page, "perPage": 1000}),
+                              headers={"Authorization": "Infuser " + key}, secrets=sec)
+            else:
+                r = http_json(base + urllib.parse.urlencode({"serviceKey": key, "page": page, "perPage": 1000}), secrets=sec)
+        except RuntimeError as e:
+            if use_header or "401" not in str(e):
+                raise
+            log("  주소에 키 붙이는 방식이 거절돼서 머리말(Authorization) 방식으로 다시 시도")
+            use_header = True
+            continue
         data = r.get("data") or []
         rows.extend(data)
         total = int(r.get("totalCount") or r.get("matchCount") or 0)
