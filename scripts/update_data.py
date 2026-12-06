@@ -617,13 +617,16 @@ def update_metro_toilets(key):
             bits.append("개찰구 안")
         elif gate == "out":
             bits.append("개찰구 밖")
-        fl = g("역층")
-        if fl:
-            bits.append(fmt_floor(fl))
-        ex = g("(근접) 출입구 번호", "근접출입구번호")
-        if ex:
-            bits.append(re.sub(r"\s*,\s*", "·", ex) + ("번 출구 쪽" if re.fullmatch(r"[\d,\s\-]+", ex) else ""))
         det = g("상세위치")
+        det_ns = det.replace(" ", "")
+        fl = g("역층")
+        # 상세위치에 이미 층이 적혀 있으면 겹치지 않게 뺌. 역층 숫자는 지상/지하 구분과 같이 봐야 함
+        if fl and not re.search(r"(지하|지상)?\d+층", det_ns):
+            under = "지하" in g("지상 또는 지하 구분")
+            bits.append(f"지하 {fl}층" if under and re.fullmatch(r"\d+", fl) else fmt_floor(fl))
+        ex = g("(근접) 출입구 번호", "근접출입구번호")
+        if ex and not re.search(re.escape(ex.strip()) + r"번\s*출(입)?구", det):
+            bits.append(re.sub(r"\s*,\s*", "·", ex) + ("번 출구 쪽" if re.fullmatch(r"[\d,\s\-]+", ex) else ""))
         if det:
             bits.append(det)
         out.append({
