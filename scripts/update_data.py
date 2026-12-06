@@ -870,7 +870,7 @@ def main():
     metro_t = None
     if data_key:
         try:
-            metro_t = update_metro_toilets(data_key)
+            metro_t = update_metro_toilets(os.environ.get("ODCLOUD_KEY", "").strip() or data_key)
         except RuntimeError as e:
             log("서울 지하철 화장실 자료를 받지 못했어요:", e)
     if metro_t is None:

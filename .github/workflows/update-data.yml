@@ -30,6 +30,7 @@ jobs:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
           KAKAO_REST_KEY: ${{ secrets.KAKAO_REST_KEY }}
           GG_KEY: ${{ secrets.GG_KEY }}
+          ODCLOUD_KEY: ${{ secrets.ODCLOUD_KEY }}
         run: |
           mkdir -p data/_debug
           # 실행 기록을 파일로도 남김 (키는 기록에 나오지 않음)
