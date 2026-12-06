@@ -193,10 +193,10 @@ SUBWAY_OPS = ["getFcNrsrm", "getFcNrsRm", "getFcNursrm", "getFcBbyrm", "getFcFdr
 COORDS_FILE = os.path.join(ROOT, "data", "station_coords.json")
 
 
-def http_json(url, headers=None, secrets=()):
+def http_json(url, headers=None, secrets=(), timeout=60):
     req = urllib.request.Request(url, headers={"User-Agent": "nursing-room-map", **(headers or {})})
     try:
-        with urllib.request.urlopen(req, timeout=60) as r:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
             text = r.read().decode("utf-8", "replace")
     except urllib.error.HTTPError as e:
         body = e.read().decode("utf-8", "replace")[:300]
@@ -653,17 +653,27 @@ def merge_metro_toilets(toilets, metro):
 
 
 # ---------------------------------------------------------------- 경기도 화장실 좌표 (경기데이터드림)
-GG_SERVICES = ["Publtolt", "PublToilet", "PubToilet", "PblctoiletInfo", "Pubtolt", "PUBLTOLT"]
+GG_SERVICES = ["Publtolt"]
 
 
 def gg_fetch(key):
     tried = {}
     for svc in GG_SERVICES:
         rows, page = [], 1
+        size = 200
         try:
-            while page <= 60:
-                q = urllib.parse.urlencode({"KEY": key, "Type": "json", "pIndex": page, "pSize": 1000})
-                r = http_json(f"https://openapi.gg.go.kr/{svc}?" + q, secrets=(key,))
+            while page <= 200:
+                q = urllib.parse.urlencode({"KEY": key, "Type": "json", "pIndex": page, "pSize": size})
+                r = None
+                for attempt in range(3):   # 경기도 서버가 느릴 때가 있어서 세 번까지 다시 시도
+                    try:
+                        r = http_json(f"https://openapi.gg.go.kr/{svc}?" + q, secrets=(key,), timeout=120)
+                        break
+                    except RuntimeError as e:
+                        log(f"  경기도 {page}쪽 재시도 {attempt + 1}: {e}")
+                        time.sleep(5)
+                if r is None:
+                    raise RuntimeError(f"{page}쪽에서 계속 응답 없음")
                 body = r.get(svc)
                 if not body:
                     tried[svc] = json.dumps(r, ensure_ascii=False)[:200]
@@ -672,10 +682,12 @@ def gg_fetch(key):
                 total = next((h.get("list_total_count") for h in head if "list_total_count" in h), 0)
                 part = next((b["row"] for b in body if "row" in b), [])
                 rows.extend(part)
+                if page == 1:
+                    log(f"  경기도 {svc}: 전체 {total}곳")
                 if not part or len(rows) >= int(total or 0):
                     break
                 page += 1
-                time.sleep(0.2)
+                time.sleep(0.3)
         except RuntimeError as e:
             tried[svc] = str(e)[:200]
             continue
