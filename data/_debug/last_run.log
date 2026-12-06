@@ -1,0 +1,11 @@
+전체 한 번에 요청: 2997건
+좌표 있는 수유실 2997곳, 좌표 없어서 뺀 곳 0곳
+  getFcNrsrm 1쪽: 86건 (전체 86)
+지하철 수유실 86건 중 좌표 붙은 곳 86곳 (역 86곳, 개찰구 값 ['내부', '외부'])
+알리미·지하철 같은 수유실 86곳 합침
+공중화장실 53613곳 중 기저귀 교환대 있는 곳 9837곳
+기저귀 화장실 9732곳 지도에 표시 (새로 좌표 찾음 0곳, 못 찾음 0곳)
+경기도 화장실 자료를 받지 못했어요: {'Publtolt': '요청 실패: TimeoutError', 'PublToilet': '{"RESULT": {"CODE": "ERROR-310", "MESSAGE": "해당하는 서비스를 찾을 수 없습니다. 요청인자 중 SERVICE를 확인하십시오."}}', 'PubToilet': '{"RESULT": {"CODE": "ERROR-310", "MESSAGE": "해당하는 서비스를 찾을 수 없습니다. 요청인자 중 SERVICE를 확인하십시오."}}', 'PblctoiletInfo': '{"RESULT": {"CODE": "ERROR-310", "MESSAGE": "해당하는 서비스를 찾을 수 없습니다. 요청인자 중 SERVICE를 확인하십시오."}}', 'Pubtolt': '{"RESULT": {"CODE": "ERROR-310", "MESSAGE": "해당하는 서비스를 찾을 수 없습니다. 요청인자 중 SERVICE를 확인하십시오."}}', 'PUBLTOLT': '{"RESULT": {"CODE": "ERROR-310", "MESSAGE": "해당하는 서비스를 찾을 수 없습니다. 요청인자 중 SERVICE를 확인하십시오."}}'}
+서울 지하철 화장실 자료를 받지 못했어요: HTTP 401: {"code":-4,"msg":"등록되지 않은 인증키 입니다."}
+
+저장 완료: /home/runner/work/nursing-room-map/nursing-room-map/data/places.json {'sooyusil': 2911, 'subway': 86, 'toilets': 9732}
