@@ -539,6 +539,199 @@ def update_toilets(kakao_key, max_new=20000):
     return uniq
 
 
+# ---------------------------------------------------------------- 서울 지하철역 화장실 (서울교통공사)
+METRO_TOILET_NS = "15044453/v1"
+
+
+def odcloud_latest_path(ns):
+    """파일데이터 자동 API는 새 판이 나오면 주소(uddi)가 바뀌어서, 설명서에서 가장 최근 주소를 찾음."""
+    spec = http_json("https://infuser.odcloud.kr/oas/docs?namespace=" + ns)
+    paths = spec.get("paths", {})
+    best, best_date = None, ""
+    for pth, ops in paths.items():
+        summ = json.dumps(ops, ensure_ascii=False)
+        m = re.findall(r"(20\d{6})", summ)
+        d = max(m) if m else ""
+        if d >= best_date:
+            best, best_date = pth, d
+    return best, best_date
+
+
+def yes(v):
+    return str(v or "").strip().upper() in ("Y", "O", "있음", "유", "1")
+
+
+def update_metro_toilets(key):
+    if "%" in key:
+        key = urllib.parse.unquote(key)
+    path, date = odcloud_latest_path(METRO_TOILET_NS)
+    if not path:
+        raise RuntimeError("서울 지하철 화장실 API 주소를 못 찾음")
+    rows, page = [], 1
+    while page <= 20:
+        q = urllib.parse.urlencode({"serviceKey": key, "page": page, "perPage": 1000})
+        r = http_json("https://api.odcloud.kr/api" + path + "?" + q, secrets=(key, urllib.parse.quote(key)))
+        data = r.get("data") or []
+        rows.extend(data)
+        total = int(r.get("totalCount") or r.get("matchCount") or 0)
+        if not data or len(rows) >= total:
+            break
+        page += 1
+    log(f"서울 지하철 화장실 {len(rows)}곳 ({date}판)")
+    write_debug(rows, {"path": path}, "metro_toilet_sample.json")
+    out = []
+    for i, r in enumerate(rows):
+        g = lambda *ks: next((str(r[k]).strip() for k in ks if k in r and str(r[k]).strip() not in ("", "None")), "")
+        parts = []
+        for k, label in (("기저귀교환대설치유무-여자화장실", "여자화장실"), ("기저귀교환대설치유무-남자화장실", "남자화장실"),
+                         ("기저귀교환대설치유무-여자장애인화장실", "여자 장애인화장실"), ("기저귀교환대설치유무-남자장애인화장실", "남자 장애인화장실")):
+            if yes(r.get(k)):
+                parts.append(label)
+        if not parts:
+            continue
+        lat, lng = to_float(g("위도")), to_float(g("경도"))
+        if lat is None or lng is None or not (37 < lat < 38 and 126.5 < lng < 127.5):
+            continue
+        stn = g("역명")
+        stn_name = stn if stn.endswith("역") else stn + "역"
+        line = g("운영노선명")
+        gate = gate_of(g("게이트 내외 구분", "게이트내외구분"))
+        bits = []
+        if gate == "in":
+            bits.append("개찰구 안")
+        elif gate == "out":
+            bits.append("개찰구 밖")
+        fl = g("역층")
+        if fl:
+            bits.append(fmt_floor(fl))
+        ex = g("(근접) 출입구 번호", "근접출입구번호")
+        if ex:
+            bits.append(re.sub(r"\s*,\s*", "·", ex) + ("번 출구 쪽" if re.fullmatch(r"[\d,\s\-]+", ex) else ""))
+        det = g("상세위치")
+        if det:
+            bits.append(det)
+        out.append({
+            "id": "mt" + re.sub(r"\W", "", stn) + "-" + (g("연번") or str(i)),
+            "kind": "toilet",
+            "name": f"{stn_name} 화장실" + (f" ({line})" if line else ""),
+            "addr": g("소재지도로명주소", "소재지지번주소") or f"서울 지하철 {line} {stn_name}",
+            "place": " · ".join(bits),
+            "diaper": parts,
+            "dadOk": any("남자" in p for p in parts),
+            "gate": gate,
+            "open": g("개방시간"),
+            "tel": fmt_tel(g("전화번호")),
+            "lat": round(lat, 6), "lng": round(lng, 6),
+            "region": "서울 " + stn_name,
+            "src": "metrotoilet",
+        })
+    log(f"  그중 기저귀 교환대 있는 화장실 {len(out)}곳")
+    return out
+
+
+def merge_metro_toilets(toilets, metro):
+    """행정안전부 자료의 서울 지하철역 화장실(예: '경복궁역(3)')은 서울교통공사 자료로 바꿈."""
+    if not metro:
+        return toilets
+    by_stn = {}
+    for m in metro:
+        base = re.sub(r"역?\s*화장실.*$", "", m["name"]).strip()
+        by_stn.setdefault(base, []).append(m)
+    kept, dropped = [], 0
+    for t in toilets:
+        if t.get("src") == "localdata" and str(t.get("addr", "")).startswith("서울"):
+            m = re.match(r"^(.+?)역?\s*\(\s*\d*\s*(호선)?\s*\)?\s*$", t["name"]) or re.match(r"^(.+?)역$", t["name"])
+            if m:
+                base = m.group(1).rstrip("역")
+                cands = by_stn.get(base, [])
+                if any(abs(c["lat"] - t["lat"]) < 0.006 and abs(c["lng"] - t["lng"]) < 0.007 for c in cands):
+                    dropped += 1
+                    continue
+        kept.append(t)
+    log(f"행정안전부 자료의 서울 지하철역 화장실 {dropped}곳을 서울교통공사 자료로 바꿈")
+    return kept + metro
+
+
+# ---------------------------------------------------------------- 경기도 화장실 좌표 (경기데이터드림)
+GG_SERVICES = ["Publtolt", "PublToilet", "PubToilet", "PblctoiletInfo", "Pubtolt", "PUBLTOLT"]
+
+
+def gg_fetch(key):
+    tried = {}
+    for svc in GG_SERVICES:
+        rows, page = [], 1
+        try:
+            while page <= 60:
+                q = urllib.parse.urlencode({"KEY": key, "Type": "json", "pIndex": page, "pSize": 1000})
+                r = http_json(f"https://openapi.gg.go.kr/{svc}?" + q, secrets=(key,))
+                body = r.get(svc)
+                if not body:
+                    tried[svc] = json.dumps(r, ensure_ascii=False)[:200]
+                    break
+                head = next((b["head"] for b in body if "head" in b), [])
+                total = next((h.get("list_total_count") for h in head if "list_total_count" in h), 0)
+                part = next((b["row"] for b in body if "row" in b), [])
+                rows.extend(part)
+                if not part or len(rows) >= int(total or 0):
+                    break
+                page += 1
+                time.sleep(0.2)
+        except RuntimeError as e:
+            tried[svc] = str(e)[:200]
+            continue
+        if rows:
+            return svc, rows, tried
+    return None, [], tried
+
+
+def norm_addr(a):
+    a = re.sub(r"\(.*?\)", "", str(a or ""))
+    a = a.replace("경기도", "").replace("경기", "")
+    return re.sub(r"\s+", "", a)
+
+
+def gg_fix_coords(toilets, key):
+    svc, rows, tried = gg_fetch(key)
+    if not rows:
+        log("경기도 화장실 자료를 받지 못했어요:", tried)
+        write_debug([], {}, "gg_sample.json", {"tried": tried})
+        return toilets
+    keys = list(rows[0].keys())
+    k_lat = next((k for k in keys if "LAT" in k.upper()), None)
+    k_lng = next((k for k in keys if "LOGT" in k.upper() or "LNG" in k.upper() or "LON" in k.upper()), None)
+    k_road = next((k for k in keys if "ROADNM" in k.upper()), None)
+    k_lot = next((k for k in keys if "LOTNO" in k.upper()), None)
+    k_name = next((k for k in keys if k.upper().endswith("_NM") and ("PLC" in k.upper() or "TOLT" in k.upper() or "TOILET" in k.upper())), None)
+    write_debug(rows, {"service": svc}, "gg_sample.json", {"fields": {"lat": k_lat, "lng": k_lng, "road": k_road, "lot": k_lot, "name": k_name}})
+    log(f"경기도 화장실 {len(rows)}곳 ({svc}), 항목: 위도 {k_lat}, 경도 {k_lng}, 주소 {k_road}/{k_lot}, 이름 {k_name}")
+    if not (k_lat and k_lng):
+        return toilets
+    idx = {}
+    for r in rows:
+        la, ln = to_float(r.get(k_lat)), to_float(r.get(k_lng))
+        if la is None or ln is None or not (36.8 < la < 38.4 and 126.3 < ln < 127.9):
+            continue
+        nm = re.sub(r"\s+", "", str(r.get(k_name) or ""))
+        for a in (r.get(k_road), r.get(k_lot)):
+            if a:
+                idx.setdefault(norm_addr(a), []).append((nm, la, ln))
+    fixed = 0
+    for t in toilets:
+        if t.get("src") != "localdata" or not str(t.get("addr", "")).startswith("경기"):
+            continue
+        cands = idx.get(norm_addr(t["addr"]))
+        if not cands:
+            continue
+        nm = re.sub(r"\s+", "", t["name"])
+        pick_ = next((c for c in cands if c[0] == nm), None) or (cands[0] if len(cands) == 1 else None)
+        if pick_:
+            t["lat"], t["lng"] = round(pick_[1], 6), round(pick_[2], 6)
+            t["coord"] = "gg"
+            fixed += 1
+    log(f"경기도 화장실 {fixed}곳의 위치를 경기도 자료의 실제 좌표로 바꿈")
+    return toilets
+
+
 # ---------------------------------------------------------------- 알리미
 def update_sooyusil(key):
     try:
@@ -639,7 +832,22 @@ def main():
     except RuntimeError as e:
         log("화장실 자료를 받지 못했어요:", e)
     if toilets is None or (not toilets and old.get("toilets")):
-        toilets = [x for x in old.get("toilets", []) if (x.get("src") != "sample" or not real)]
+        toilets = [x for x in old.get("toilets", []) if (x.get("src") not in ("sample", "metrotoilet") or not real)]
+    gg_key = os.environ.get("GG_KEY", "").strip()
+    if gg_key:
+        try:
+            toilets = gg_fix_coords(toilets, gg_key)
+        except Exception as e:
+            log("경기도 좌표 바꾸기 실패:", type(e).__name__, str(e)[:200])
+    metro_t = None
+    if data_key:
+        try:
+            metro_t = update_metro_toilets(data_key)
+        except RuntimeError as e:
+            log("서울 지하철 화장실 자료를 받지 못했어요:", e)
+    if metro_t is None:
+        metro_t = [x for x in old.get("toilets", []) if x.get("src") == "metrotoilet"]
+    toilets = merge_metro_toilets([x for x in toilets if x.get("src") != "metrotoilet"], metro_t)
 
     if sub and not real:
         note = "서울 지하철역 수유실은 실제 자료예요. 다른 곳은 아직 견본 데이터 몇 곳만 있어요."

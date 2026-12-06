@@ -206,7 +206,7 @@
 
 <script>
 'use strict';
-const APP_VERSION = '2026.11.24d';
+const APP_VERSION = '2026.12.07';
 const KAKAO_JS_KEY = 'd34d91c8d1966bf88d70da960b850c56';
 const DEFAULT_CENTER = { lat: 37.5665, lng: 126.9780 }; // 서울시청
 const LS_FAV = 'nursing-map-v1-fav';
@@ -289,7 +289,12 @@ function getVar(n) { return cssVars.getPropertyValue(n).trim(); }
 
 function tagsHtml(it) {
   const t = [];
-  if (it.kind === 'toilet') t.push('<span class="tag toilet">🚼 기저귀 교환대 화장실</span>');
+  if (it.kind === 'toilet') {
+    t.push('<span class="tag toilet">🚼 기저귀 교환대 화장실</span>');
+    if (it.dadOk) t.push('<span class="tag dad">👨 남자화장실에도</span>');
+    if (it.gate === 'in') t.push('<span class="tag gate-in">🎫 개찰구 안</span>');
+    else if (it.gate === 'out') t.push('<span class="tag gate-out">🚪 개찰구 밖</span>');
+  }
   else {
     if (it.kind === 'subway') t.push(it.src === 'seoulmetro' ? '<span class="tag subway">🚇 지하철역</span>' : '<span class="tag subway">🚉 역</span>');
     if (it.gate === 'in') t.push('<span class="tag gate-in">🎫 개찰구 안</span>');
@@ -743,6 +748,7 @@ function openDetail(id) {
   const rows = [];
   if (it.place) rows.push(['위치', esc(it.place)]);
   if (it.addr) rows.push(['주소', esc(it.addr)]);
+  if (it.kind === 'toilet' && it.diaper && it.diaper.length) rows.push(['교환대', '<span class="tags" style="margin:0">' + it.diaper.map((x) => `<span class="tag">${esc(x)}</span>`).join('') + '</span>']);
   if (it.kind === 'toilet' && it.open) rows.push(['개방', esc(it.open)]);
   if (it.gate) rows.push(['개찰구', it.gate === 'in' ? '🎫 개찰구 <b>안</b> (교통카드를 찍고 들어가야 해요)' : '🚪 개찰구 <b>밖</b> (카드 안 찍고 갈 수 있어요)']);
   if (it.hours) rows.push(['이용 시간', esc(it.hours)]);

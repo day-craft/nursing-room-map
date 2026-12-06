@@ -2,6 +2,11 @@ name: 수유실 자료 업데이트
 
 on:
   workflow_dispatch: {}          # Actions 화면에서 직접 실행
+  push:                          # 자료 받는 코드를 고쳐 올리면 바로 한 번 실행
+    branches: [main]
+    paths:
+      - "scripts/**"
+      - ".github/workflows/update-data.yml"
   schedule:
     - cron: "17 18 1 * *"        # 매달 2일 새벽 3시 17분 (한국 시간)
 
@@ -24,7 +29,12 @@ jobs:
           SOOYUSIL_KEY: ${{ secrets.SOOYUSIL_KEY }}
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
           KAKAO_REST_KEY: ${{ secrets.KAKAO_REST_KEY }}
-        run: python3 scripts/update_data.py
+          GG_KEY: ${{ secrets.GG_KEY }}
+        run: |
+          mkdir -p data/_debug
+          # 실행 기록을 파일로도 남김 (키는 기록에 나오지 않음)
+          python3 scripts/update_data.py 2>&1 | tee data/_debug/last_run.log
+          exit ${PIPESTATUS[0]}
 
       - name: 바뀐 자료 올리기
         if: always()
