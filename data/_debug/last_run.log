@@ -3,8 +3,8 @@
   getFcNrsrm 1쪽: 86건 (전체 86)
 지하철 수유실 86건 중 좌표 붙은 곳 86곳 (역 86곳, 개찰구 값 ['내부', '외부'])
 알리미·지하철 같은 수유실 86곳 합침
-공중화장실 53603곳 중 기저귀 교환대 있는 곳 9834곳
-기저귀 화장실 9729곳 지도에 표시 (새로 좌표 찾음 0곳, 못 찾음 0곳)
+공중화장실 53613곳 중 기저귀 교환대 있는 곳 9837곳
+기저귀 화장실 9732곳 지도에 표시 (새로 좌표 찾음 0곳, 못 찾음 0곳)
   경기도 Publtolt: 전체 11217곳
 경기도 화장실 11217곳 (Publtolt), 항목: 위도 REFINE_WGS84_LAT, 경도 REFINE_WGS84_LOGT, 주소 REFINE_ROADNM_ADDR/REFINE_LOTNO_ADDR, 이름 PBCTLT_PLC_NM
 경기도 화장실 1285곳의 위치를 경기도 자료의 실제 좌표로 바꿈
@@ -12,4 +12,4 @@
 서울 지하철 화장실 312곳 (20260212판)
   그중 기저귀 교환대 있는 화장실 299곳
 행정안전부 자료의 서울 지하철역 화장실 115곳을 서울교통공사 자료로 바꿈
-저장 완료: /home/runner/work/nursing-room-map/nursing-room-map/data/places.json {'sooyusil': 2911, 'subway': 86, 'toilets': 9913}
+저장 완료: /home/runner/work/nursing-room-map/nursing-room-map/data/places.json {'sooyusil': 2911, 'subway': 86, 'toilets': 9916}
